@@ -602,6 +602,17 @@ final class DefaultCamera: NSObject, Camera {
       for: captureVideoOutput
     )
 
+    // LightX (APP-8225): nil settings mean the output could not recommend
+    // anything — typically a capture session that is not running. A nil
+    // dictionary would create a passthrough writer input that fails on the
+    // first appended frame; refuse the recording with a readable error
+    // instead.
+    if videoSettings == nil {
+      reportErrorMessage(
+        "Unable to determine video settings for recording (is the camera session running?)")
+      return false
+    }
+
     // LightX (APP-8060): always record H.264. Recent iPhones recommend HEVC,
     // which browsers such as Chrome on Linux cannot decode, so the web portal
     // could not play the clips. An HEVC profile level must not reach an H.264

@@ -96,7 +96,23 @@ class FLTCamMediaSettingsAVWrapper {
   ) -> [String: Any]? {
     // LightX (APP-8060): ask for the settings recommended for H.264, so the
     // compression properties (profile, bitrate) match the codec the writer uses.
-    return output.avOutput.recommendedVideoSettings(
-      forVideoCodecType: .h264, assetWriterOutputFileType: fileType)
+    //
+    // LightX (APP-8225): recommendedVideoSettings(forVideoCodecType:) THROWS
+    // NSInvalidArgumentException when the requested codec is not in
+    // availableVideoCodecTypesForAssetWriter — observed on iOS 27.2.1, whose
+    // default 10-bit capture formats no longer offer H.264 — and the uncaught
+    // ObjC exception aborted the app at the start of every video recording.
+    // Check availability first; when H.264 is not offered, fall back to the
+    // output's preferred settings. The caller (DefaultCamera.setupWriter)
+    // rewrites whatever comes back to an H.264 writer anyway (codec key
+    // forced, HEVC profile level dropped), so the recorded file stays H.264
+    // — the writer encodes the 8-bit BGRA frames itself and does not depend
+    // on the capture format offering H.264.
+    let available = output.avOutput.availableVideoCodecTypesForAssetWriter(writingTo: fileType)
+    if available.contains(.h264) {
+      return output.avOutput.recommendedVideoSettings(
+        forVideoCodecType: .h264, assetWriterOutputFileType: fileType)
+    }
+    return output.avOutput.recommendedVideoSettingsForAssetWriter(writingTo: fileType)
   }
 }
